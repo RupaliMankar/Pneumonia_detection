@@ -1,0 +1,43 @@
+# ─────────────────────────────────────────────────────
+# Central config — ALL hyperparams live here.
+# Code reads them via src/config_loader.py  (cfg.x.y)
+# ─────────────────────────────────────────────────────
+
+data:
+  base_dir: "data/chest_xray"   # root of Kaggle dataset
+  img_size: 224
+  batch_size: 32
+  val_split: 0.2                # fraction of train used for validation
+  num_workers: 0                # set 0 on Windows
+  random_seed: 42
+
+training:
+  epochs: 1
+  learning_rate: 0.001
+  weighted_sampling: false       # WeightedRandomSampler on/off
+  use_pos_weight: false          # BCEWithLogitsLoss pos_weight on/off
+  scheduler: "cosine"           # "cosine" | "plateau" | "none"
+  cosine_t_max: 10
+  plateau_patience: 3
+  plateau_factor: 0.5
+
+model:
+  architecture: "ResNet18"     # "SimpleCNN" | "ResNet18"
+  dropout: 0.5
+  pretrained: true              # used only when architecture=ResNet18
+
+evaluation:
+  default_threshold: 0.5        # used during training val loop
+  sweep_metric: "youden"        # "youden" | "f1" | "recall_priority"
+  min_recall: 0.90              # floor when sweep_metric=recall_priority
+
+output:
+  models_dir: "outputs/models"
+  plots_dir:  "outputs/plots"
+  results_csv: "outputs/results.csv"
+  best_model_name: "best_model.pth"
+
+fastapi:
+  host: "0.0.0.0"
+  port: 8000
+  model_path: "outputs/models/best_model.pth"
