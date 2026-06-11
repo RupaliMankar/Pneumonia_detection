@@ -63,7 +63,7 @@ handling, optimal threshold selection, GradCAM explainability, and REST API serv
 
 ## Project Structure
 
-```
+
 xray-pneumonia-detector/
 ├── src/
 │   ├── config_loader.py   # dot-accessible YAML config singleton
@@ -81,7 +81,7 @@ xray-pneumonia-detector/
 │   └── plots/             # loss curves, ROC, confusion matrix, GradCAM
 ├── requirements.txt
 
-```
+
 
 ---
 
@@ -108,58 +108,6 @@ python -m src.evaluate
 uvicorn api.main:app --reload --port 8000
 ```
 
----
-
-## API Usage
-
-```bash
-# Health check
-curl http://localhost:8000/health
-
-# Predict
-curl -X POST http://localhost:8000/predict \
-     -F "file=@path/to/xray.jpg"
-
-# Response
-{
-  "label": "PNEUMONIA",
-  "probability": 0.8743,
-  "threshold_used": 0.46,
-  "confidence": 0.7486,
-  "model_architecture": "ResNet18"
-}
-```
-
----
-
-## GradCAM Examples
-
-| Normal X-ray | Pneumonia X-ray |
-|:---:|:---:|
-| ![normal](outputs/plots/gradcam_normal.png) | ![pneumonia](outputs/plots/gradcam_pneumonia.png) |
-
-*Red regions = high activation. Model correctly attends to lung parenchyma.*
-
----
-
-## Requirements
-
-```
-torch>=2.0
-torchvision>=0.15
-grad-cam>=1.4
-fastapi>=0.100
-uvicorn>=0.23
-Pillow>=9.0
-scikit-learn>=1.3
-matplotlib>=3.7
-seaborn>=0.12
-pyyaml>=6.0
-pandas>=2.0
-numpy>=1.24
-```
-
----
 
 ## Dataset
 
