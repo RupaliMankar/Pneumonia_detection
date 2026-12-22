@@ -1,0 +1,47 @@
+data:
+  base_dir: "data/chest_xray"
+  img_size: 224               # ViT_B16 only works with 224
+  batch_size: 64             # lower it (for example 32) if the GPU runs out of memory
+  val_split: 0.2
+  num_workers: 2
+  random_seed: 42
+  patient_level_split: true   # keep all X-rays of one patient in the same split
+
+augmentation:
+  horizontal_flip: false      # flips put the heart on the wrong side
+  rotation_deg: 10
+  translate: 0.05
+  scale_min: 0.95
+  scale_max: 1.05
+  brightness: 0.1
+  contrast: 0.1
+
+training:
+  epochs: 10                  # stage 1: train the classifier head only
+  learning_rate: 0.001
+  finetune_epochs: 5          # stage 2: fine-tune part of the backbone (0 = skip)
+  finetune_lr: 0.0001
+  finetune_lr_overrides:      # transformers need a gentler backbone learning rate
+    ViT_B16: 0.00003
+  unfreeze: "last_block"      # "last_block" | "all"  (which part of the backbone stage 2 fine-tunes)
+  weighted_sampling: true
+  use_pos_weight: false       # do NOT combine with weighted_sampling (double correction)
+  scheduler: "cosine"         # "cosine" | "plateau" | "none"  (cosine T_max = epochs of each stage)
+  plateau_patience: 3
+  plateau_factor: 0.5
+
+model:
+  architecture: "ResNet18"    # "SimpleCNN" | "ResNet18" | "EfficientNetB0" | "ViT_B16"
+  dropout: 0.5
+  pretrained: true
+
+evaluation:
+  default_threshold: 0.5
+  sweep_metric: "youden"      # "youden" | "f1" | "recall_priority"
+  min_recall: 0.90
+  bootstrap_samples: 1000
+
+output:
+  models_dir: "outputs/models"
+  plots_dir: "outputs/plots"
+  results_csv: "outputs/results.csv"
