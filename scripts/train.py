@@ -9,7 +9,7 @@ Examples:
 import argparse
 import logging
 
-from pneumonia.config import load_config
+from pneumonia.config import apply_lung_crop, load_config
 from pneumonia.models import ARCHITECTURES
 from pneumonia.pipeline import compare_models, run_experiment
 
@@ -25,7 +25,7 @@ def main() -> None:
     args = parser.parse_args()
 
     logging.basicConfig(level=logging.INFO, format="%(message)s")
-    cfg = load_config(args.config, args.overrides)
+    cfg = apply_lung_crop(load_config(args.config, args.overrides))
 
     if args.compare:
         table = compare_models(cfg, args.compare)

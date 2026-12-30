@@ -4,6 +4,34 @@ A PyTorch classifier that labels a chest X-ray as **Normal** or **Pneumonia**, w
 
 > **Not a medical device.** This is a learning/research project. It must not be used to diagnose or treat patients.
 
+**Results and what I learned:** see [OBSERVATIONS.md](OBSERVATIONS.md).
+
+## Quickstart
+
+Run these in the project folder (Windows PowerShell, Python 3.10 or newer). Details are in the sections below.
+
+```powershell
+# 1. Create and activate a virtual environment
+python -m venv .venv
+.venv\Scripts\activate
+
+# 2. Install the project
+pip install -e .
+
+# 3. Download the dataset (needs a Kaggle API token, see "Get the data")
+pip install kaggle
+python scripts/download_data.py
+
+# 4. Train and evaluate (settings are in config.yaml)
+python scripts/train.py --arch ResNet18
+
+# 5. Classify one X-ray
+python scripts/predict.py path\to\xray.jpeg --arch ResNet18
+
+# 6. Start the API, then open http://127.0.0.1:8000
+uvicorn pneumonia.api.main:app --host 127.0.0.1 --port 8000
+```
+
 ## What's in the project
 
 ```

@@ -39,6 +39,32 @@ def load_config(path: str | Path = "config.yaml", overrides: list[str] | None = 
     return _to_namespace(raw)
 
 
+def crop_settings(p: SimpleNamespace) -> str:
+    """The settings that change what a cropped image looks like."""
+    return f"{p.margin}|{p.saved_size}|{p.mask_threshold}|{p.min_lung_area}"
+
+
+def lung_crop_enabled(cfg: SimpleNamespace) -> bool:
+    return bool(getattr(getattr(cfg, "preprocessing", None), "lung_crop", False))
+
+
+def apply_lung_crop(cfg: SimpleNamespace) -> SimpleNamespace:
+    """
+    If lung cropping is on, train on the cropped images and save to separate folders,
+    so models trained on the original images are not overwritten.
+    """
+    if lung_crop_enabled(cfg):
+        p = cfg.preprocessing
+        done = Path(p.cropped_dir) / "done.txt"
+        if not done.exists() or done.read_text() != crop_settings(p):
+            raise FileNotFoundError(f"No finished cropped dataset with these settings in {p.cropped_dir}. "
+                                    "Run first: python scripts/crop_dataset.py")
+        cfg.data.base_dir = p.cropped_dir
+        cfg.output.models_dir = "outputs/lungcrop/models"
+        cfg.output.plots_dir = "outputs/lungcrop/plots"
+    return cfg
+
+
 def for_architecture(cfg: SimpleNamespace, arch: str) -> SimpleNamespace:
     """A copy of cfg with a different model, so runs never change each other's settings."""
     out = copy.deepcopy(cfg)

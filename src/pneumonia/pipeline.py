@@ -11,7 +11,7 @@ import pandas as pd
 import torch
 
 from . import __version__
-from .config import for_architecture
+from .config import for_architecture, lung_crop_enabled
 from .data import get_dataloaders
 from .evaluate import evaluate
 from .models import get_model
@@ -47,6 +47,8 @@ def save_model_card(cfg, arch, class_names, val, test, weights_path, best_val_au
         "metrics": {"validation": _scalars(val), "test": _scalars(test)},
         "trained_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
         "code_version": __version__,
+        # if set, new images must be cropped the same way before prediction
+        "lung_crop": vars(cfg.preprocessing) if lung_crop_enabled(cfg) else None,
     }
     path = Path(cfg.output.models_dir) / f"{arch}.json"
     path.write_text(json.dumps(card, indent=2), encoding="utf-8")
@@ -59,6 +61,7 @@ def log_results(cfg, arch, finetuned, val, test, experiment, notes="") -> pd.Dat
         "Experiment": experiment, "Model": arch,
         "Weighted_Sampler": t.weighted_sampling,
         "Pos_Weight": t.use_pos_weight and not t.weighted_sampling,
+        "Lung_Crop": lung_crop_enabled(cfg),
         "Finetune": f"{t.unfreeze} x{t.finetune_epochs}" if finetuned else "none",
         "Threshold(val)": round(test["threshold"], 4),
         "Val_AUC": val["roc_auc"], "Test_Acc": test["accuracy"],

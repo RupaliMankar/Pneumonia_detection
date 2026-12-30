@@ -1,11 +1,19 @@
 data:
   base_dir: "data/chest_xray"
   img_size: 224               # ViT_B16 only works with 224
-  batch_size: 64             # lower it (for example 32) if the GPU runs out of memory
+  batch_size: 32             # lower it (for example 32) if the GPU runs out of memory
   val_split: 0.2
   num_workers: 2
   random_seed: 42
   patient_level_split: true   # keep all X-rays of one patient in the same split
+
+preprocessing:
+  lung_crop: false            # true = train on lung-cropped images (run scripts/crop_dataset.py first)
+  cropped_dir: "data/chest_xray_lungcrop"
+  margin: 0.12                # extra space around the lungs (0.12 = 12% on each side)
+  saved_size: 512             # cropped images are saved as saved_size x saved_size
+  mask_threshold: 0.5         # a pixel is "lung" if its probability is above this
+  min_lung_area: 0.02         # each lung must cover at least 2% of the image
 
 augmentation:
   horizontal_flip: false      # flips put the heart on the wrong side

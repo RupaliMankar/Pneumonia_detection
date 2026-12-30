@@ -39,6 +39,10 @@ class Predictor:
         self.class_names: list[str] = meta["class_names"]
         self.img_size = int(meta["img_size"])
         self.transform = eval_transform(self.img_size)
+        self.cropper = None
+        if meta.get("lung_crop"):          # trained on lung crops: new images need the same crop
+            from .lungcrop import LungCropper
+            self.cropper = LungCropper(meta["lung_crop"], self.device)
         self._lock = threading.Lock()      # hooks and the model are shared between requests
 
     @classmethod
@@ -68,14 +72,18 @@ class Predictor:
         return {"prediction": label, "probability": prob, "threshold": self.threshold,
                 "architecture": self.arch}
 
-    def predict(self, image: Image.Image) -> dict:
-        x = self._tensor(image)
+    def _crop(self, image: Image.Image) -> Image.Image:
+        return self.cropper(image) if self.cropper else image
+
+    def predict(self, image: Image.Image, already_cropped: bool = False) -> dict:
+        x = self._tensor(image if already_cropped else self._crop(image))
         with self._lock, torch.no_grad():
             prob = float(torch.sigmoid(self.model(x)).item())
         return self._result(prob)
 
     def explain(self, image: Image.Image) -> tuple[bytes, dict]:
         """GradCAM overlay as PNG bytes, plus the prediction."""
+        image = self._crop(image)          # the heatmap is drawn on what the model saw
         x = self._tensor(image)
         base = np.asarray(image.convert("RGB").resize((self.img_size, self.img_size)),
                           dtype=np.float32) / 255.0
