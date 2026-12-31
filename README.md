@@ -4,7 +4,8 @@ A PyTorch classifier that labels a chest X-ray as **Normal** or **Pneumonia**, w
 
 > **Not a medical device.** This is a learning/research project. It must not be used to diagnose or treat patients.
 
-**Results and what I learned:** see [OBSERVATIONS.md](OBSERVATIONS.md).
+**Main result:** EfficientNetB0 on lung-cropped images (no class balancing) reached a test AUC of 0.973, with accuracy 0.886, precision 0.849, F1 0.916, sensitivity 0.995 and specificity 0.705 on 624 images. This model was picked by comparing test results, so these scores are slightly optimistic. It misses very few pneumonia cases but wrongly flags about 3 in 10 normal X-rays, and it still uses some clues outside the lungs.
+Full results, comparisons and limitations: [OBSERVATIONS.md](OBSERVATIONS.md).
 
 ## Quickstart
 
@@ -36,6 +37,7 @@ uvicorn pneumonia.api.main:app --host 127.0.0.1 --port 8000
 
 ```
 .
+├── OBSERVATIONS.md              results, analysis and limitations
 ├── config.yaml                  all training / evaluation settings
 ├── pyproject.toml               dependencies and packaging
 ├── src/pneumonia/
@@ -48,13 +50,17 @@ uvicorn pneumonia.api.main:app --host 127.0.0.1 --port 8000
 │   ├── evaluate.py              evaluation on a data loader
 │   ├── plots.py                 curves, confusion matrix, ROC, GradCAM grid
 │   ├── explain.py               GradCAM heatmaps
+│   ├── lungcrop.py              crop X-rays to the lungs (optional)
 │   ├── pipeline.py              one experiment end to end, and model comparison
 │   ├── inference.py             Predictor: load a trained model, classify one image
 │   └── api/                     FastAPI app (main.py) and response schemas
 ├── scripts/
 │   ├── download_data.py         fetch the Kaggle dataset
+│   ├── crop_dataset.py          crop the whole dataset to the lungs (optional)
 │   ├── train.py                 train one model or compare several
+│   ├── shortcut_test.py         check whether a model uses clues outside the lungs
 │   └── predict.py               classify one image from the command line
+├── docs/images/                 plots used in OBSERVATIONS.md
 ├── tests/                       pytest suite
 └── notebooks/                   the original Colab notebook (for reference)
 ```
@@ -126,11 +132,28 @@ outputs/
 └── results.csv              one row per run
 ```
 
+### Optional: train on lung-cropped images
+
+```powershell
+pip install -e ".[lungcrop]"
+python scripts/crop_dataset.py
+python scripts/train.py --arch EfficientNetB0 --set preprocessing.lung_crop=true --set training.weighted_sampling=false --set training.use_pos_weight=false
+python scripts/shortcut_test.py --arch EfficientNetB0 --model-dir outputs/lungcrop/models --test-dir data/chest_xray_lungcrop/test
+```
+
+These models and plots are saved under `outputs/lungcrop/`. To serve one, set `PNEUMONIA_MODEL_DIR` to `outputs/lungcrop/models` and `PNEUMONIA_ARCH` to the model name. Serving a cropped model also needs the `lungcrop` install above.
+
+```powershell
+$env:PNEUMONIA_MODEL_DIR = "outputs/lungcrop/models"
+$env:PNEUMONIA_ARCH = "EfficientNetB0"
+uvicorn pneumonia.api.main:app --host 127.0.0.1 --port 8000
+```
+
 ### How evaluation avoids fooling you
 
 1. The **best epoch** is chosen by validation AUC.
 2. The **decision threshold** is tuned on the **validation** set only.
-3. That threshold is applied **once** to the **test** set, which is never used for tuning.
+3. That threshold is then applied unchanged to the **test** set. No threshold or epoch is chosen on test data. The recommended model in [OBSERVATIONS.md](OBSERVATIONS.md) was picked by comparing test results, so its test score is slightly optimistic.
 4. The validation set is carved out of the training folder **by patient**, so the same patient never appears on both sides. (Patient IDs are read from the file names, see `utils.patient_id`.)
 5. Results show sensitivity and specificity with 95% bootstrap confidence intervals, not just accuracy.
 
@@ -157,7 +180,7 @@ Open <http://127.0.0.1:8000/docs> for interactive API documentation.
 | `POST /explain` | Upload an X-ray → PNG with a GradCAM heatmap; prediction in `X-Prediction` / `X-Probability` headers |
 
 ```powershell
-curl.exe -F "file=@chest_xray/test/PNEUMONIA/person1_virus_6.jpeg" http://127.0.0.1:8000/predict
+curl.exe -F "file=@data/chest_xray/test/PNEUMONIA/person1_virus_6.jpeg" http://127.0.0.1:8000/predict
 curl.exe -F "file=@xray.jpeg" http://127.0.0.1:8000/explain -o heatmap.png
 ```
 
@@ -207,7 +230,7 @@ The tests cover patient-ID parsing, metrics and threshold search, all four model
 Heavy training is easiest on a Colab GPU:
 
 ```python
-!git clone <your-repo-url> pneumonia && cd pneumonia && pip install -e .
+!git clone https://github.com/RupaliMankar/Pneumonia_detection.git pneumonia && cd pneumonia && pip install -e .
 # put kaggle.json in ~/.kaggle (for example copy it from Google Drive), then:
 !cd pneumonia && python scripts/download_data.py && python scripts/train.py --compare ResNet18 EfficientNetB0 ViT_B16
 ```
@@ -221,3 +244,8 @@ Download `outputs/models/` afterwards and serve it locally.
 - Patient IDs come from file names; `NORMAL2-IM-0927` and `IM-0927` count as different patients even if they are the same person.
 - The API has no authentication, rate limiting or audit log. Do not expose it to the internet as it is.
 - ViT is the heaviest model and often needs more data or epochs to match the CNNs.
+
+## License
+
+The code is released under the [MIT License](LICENSE). The chest X-ray images, including those shown in
+`docs/images/`, come from Kermany et al. (2018) under CC BY 4.0 and are not covered by the MIT License.
